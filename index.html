@@ -1,0 +1,505 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MedCore — Acceso al Sistema</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+    <style>
+        *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+        :root {
+            --bg: #050a14;
+            --surface: rgba(255,255,255,0.04);
+            --border: rgba(255,255,255,0.08);
+            --accent: #00e5ff;
+            --accent2: #7b5ea7;
+            --text: #e8edf5;
+            --muted: rgba(232,237,245,0.45);
+            --error: #ff4d6d;
+            --success: #00e5a0;
+        }
+
+        html, body {
+            height: 100%;
+            background: var(--bg);
+            color: var(--text);
+            font-family: 'DM Sans', sans-serif;
+            overflow: hidden;
+        }
+
+        /* ── Animated Background ── */
+        .bg-canvas {
+            position: fixed; inset: 0; z-index: 0; overflow: hidden;
+        }
+        .bg-canvas::before {
+            content: '';
+            position: absolute; inset: -50%;
+            background: 
+                radial-gradient(ellipse 80% 60% at 20% 10%, rgba(0,229,255,0.12) 0%, transparent 60%),
+                radial-gradient(ellipse 60% 80% at 80% 90%, rgba(123,94,167,0.15) 0%, transparent 60%),
+                radial-gradient(ellipse 40% 40% at 60% 40%, rgba(0,229,160,0.06) 0%, transparent 50%);
+            animation: drift 18s ease-in-out infinite alternate;
+        }
+        @keyframes drift {
+            0%   { transform: translate(0,0) rotate(0deg); }
+            100% { transform: translate(30px, 20px) rotate(3deg); }
+        }
+
+        /* Grid lines */
+        .bg-grid {
+            position: fixed; inset: 0; z-index: 0;
+            background-image:
+                linear-gradient(rgba(0,229,255,0.03) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(0,229,255,0.03) 1px, transparent 1px);
+            background-size: 60px 60px;
+        }
+
+        /* Floating particles */
+        .particles {
+            position: fixed; inset: 0; z-index: 0; pointer-events: none;
+        }
+        .particle {
+            position: absolute;
+            width: 2px; height: 2px;
+            border-radius: 50%;
+            background: var(--accent);
+            opacity: 0;
+            animation: floatUp var(--dur, 8s) ease-in infinite;
+            animation-delay: var(--delay, 0s);
+        }
+        @keyframes floatUp {
+            0%   { opacity: 0; transform: translateY(0) scale(1); }
+            10%  { opacity: 0.6; }
+            90%  { opacity: 0.2; }
+            100% { opacity: 0; transform: translateY(-100vh) scale(0.3); }
+        }
+
+        /* ── Layout ── */
+        .page {
+            position: relative; z-index: 1;
+            height: 100vh;
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+        }
+
+        /* ── Left Panel ── */
+        .left-panel {
+            display: flex; flex-direction: column;
+            justify-content: center; align-items: flex-start;
+            padding: 80px;
+            border-right: 1px solid var(--border);
+            position: relative;
+            overflow: hidden;
+        }
+        .left-panel::after {
+            content: '';
+            position: absolute; right: -1px; top: 20%; bottom: 20%;
+            width: 1px;
+            background: linear-gradient(transparent, var(--accent), transparent);
+            opacity: 0.5;
+        }
+
+        .brand-tag {
+            display: inline-flex; align-items: center; gap: 8px;
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 100px;
+            padding: 6px 14px;
+            font-size: 11px;
+            letter-spacing: 0.12em;
+            text-transform: uppercase;
+            color: var(--accent);
+            margin-bottom: 40px;
+            animation: fadeSlideIn 0.6s ease both;
+        }
+        .brand-tag-dot {
+            width: 6px; height: 6px; border-radius: 50%;
+            background: var(--accent);
+            animation: pulse 2s ease infinite;
+        }
+        @keyframes pulse {
+            0%,100% { opacity: 1; transform: scale(1); }
+            50%      { opacity: 0.4; transform: scale(0.7); }
+        }
+
+        .hero-title {
+            font-family: 'Syne', sans-serif;
+            font-size: clamp(42px, 5vw, 64px);
+            font-weight: 800;
+            line-height: 1.05;
+            letter-spacing: -0.03em;
+            margin-bottom: 24px;
+            animation: fadeSlideIn 0.7s ease 0.1s both;
+        }
+        .hero-title span {
+            display: block;
+            background: linear-gradient(135deg, var(--accent), var(--success));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+
+        .hero-sub {
+            font-size: 15px;
+            line-height: 1.7;
+            color: var(--muted);
+            max-width: 400px;
+            margin-bottom: 56px;
+            animation: fadeSlideIn 0.7s ease 0.2s both;
+        }
+
+        .stats-row {
+            display: flex; gap: 40px;
+            animation: fadeSlideIn 0.7s ease 0.3s both;
+        }
+        .stat-item { display: flex; flex-direction: column; gap: 4px; }
+        .stat-num {
+            font-family: 'Syne', sans-serif;
+            font-size: 28px; font-weight: 800;
+            color: var(--text);
+        }
+        .stat-label { font-size: 12px; color: var(--muted); letter-spacing: 0.05em; }
+
+        /* Decorative cross */
+        .deco-cross {
+            position: absolute; bottom: 60px; left: 80px;
+            width: 48px; height: 48px;
+            opacity: 0.15;
+        }
+        .deco-cross::before, .deco-cross::after {
+            content: ''; position: absolute;
+            background: var(--accent); border-radius: 2px;
+        }
+        .deco-cross::before { width: 100%; height: 8px; top: 50%; transform: translateY(-50%); }
+        .deco-cross::after  { width: 8px; height: 100%; left: 50%; transform: translateX(-50%); }
+
+        /* ── Right Panel (Login Form) ── */
+        .right-panel {
+            display: flex; align-items: center; justify-content: center;
+            padding: 60px;
+        }
+
+        .login-card {
+            width: 100%; max-width: 420px;
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 24px;
+            padding: 48px 44px;
+            backdrop-filter: blur(30px);
+            -webkit-backdrop-filter: blur(30px);
+            box-shadow:
+                0 0 0 1px rgba(0,229,255,0.05),
+                0 30px 80px rgba(0,0,0,0.5),
+                inset 0 1px 0 rgba(255,255,255,0.06);
+            animation: cardIn 0.8s cubic-bezier(0.22,1,0.36,1) 0.15s both;
+        }
+        @keyframes cardIn {
+            from { opacity: 0; transform: translateY(30px) scale(0.97); }
+            to   { opacity: 1; transform: translateY(0) scale(1); }
+        }
+        @keyframes fadeSlideIn {
+            from { opacity: 0; transform: translateY(20px); }
+            to   { opacity: 1; transform: translateY(0); }
+        }
+
+        .card-header-text {
+            margin-bottom: 36px;
+        }
+        .card-title {
+            font-family: 'Syne', sans-serif;
+            font-size: 24px; font-weight: 700;
+            margin-bottom: 6px;
+        }
+        .card-sub { font-size: 13px; color: var(--muted); }
+
+        .form-group {
+            margin-bottom: 20px;
+        }
+        .form-label {
+            display: block;
+            font-size: 12px;
+            font-weight: 500;
+            letter-spacing: 0.06em;
+            text-transform: uppercase;
+            color: var(--muted);
+            margin-bottom: 8px;
+        }
+        .input-wrap {
+            position: relative;
+        }
+        .input-icon {
+            position: absolute; left: 16px; top: 50%;
+            transform: translateY(-50%);
+            font-size: 16px; opacity: 0.4;
+            pointer-events: none;
+            transition: opacity 0.2s;
+        }
+        .form-input {
+            width: 100%;
+            background: rgba(255,255,255,0.04);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 14px 16px 14px 44px;
+            color: var(--text);
+            font-family: 'DM Sans', sans-serif;
+            font-size: 14px;
+            outline: none;
+            transition: border-color 0.2s, box-shadow 0.2s, background 0.2s;
+        }
+        .form-input::placeholder { color: rgba(232,237,245,0.2); }
+        .form-input:focus {
+            border-color: rgba(0,229,255,0.4);
+            background: rgba(0,229,255,0.04);
+            box-shadow: 0 0 0 4px rgba(0,229,255,0.08);
+        }
+        .form-input:focus + .input-icon,
+        .input-wrap:focus-within .input-icon { opacity: 0.8; }
+
+        .eye-toggle {
+            position: absolute; right: 14px; top: 50%;
+            transform: translateY(-50%);
+            background: none; border: none;
+            color: var(--muted); cursor: pointer;
+            font-size: 16px; padding: 4px;
+            transition: color 0.2s;
+        }
+        .eye-toggle:hover { color: var(--text); }
+
+        .submit-btn {
+            width: 100%;
+            margin-top: 8px;
+            padding: 15px;
+            background: linear-gradient(135deg, #00c8e8, #00e5a0);
+            border: none; border-radius: 12px;
+            color: #050a14;
+            font-family: 'Syne', sans-serif;
+            font-size: 14px; font-weight: 700;
+            letter-spacing: 0.05em;
+            text-transform: uppercase;
+            cursor: pointer;
+            position: relative; overflow: hidden;
+            transition: transform 0.15s, box-shadow 0.2s, opacity 0.2s;
+            box-shadow: 0 4px 24px rgba(0,229,255,0.3);
+        }
+        .submit-btn::before {
+            content: '';
+            position: absolute; inset: 0;
+            background: linear-gradient(135deg, #00e5ff, #00ffb3);
+            opacity: 0;
+            transition: opacity 0.2s;
+        }
+        .submit-btn:hover { transform: translateY(-1px); box-shadow: 0 8px 32px rgba(0,229,255,0.45); }
+        .submit-btn:hover::before { opacity: 1; }
+        .submit-btn:active { transform: translateY(0); }
+        .submit-btn span { position: relative; z-index: 1; }
+        .submit-btn.loading { opacity: 0.7; pointer-events: none; }
+
+        /* Spinner */
+        .spinner {
+            display: inline-block; width: 14px; height: 14px;
+            border: 2px solid rgba(5,10,20,0.3);
+            border-top-color: #050a14;
+            border-radius: 50%;
+            animation: spin 0.7s linear infinite;
+            vertical-align: middle; margin-right: 8px;
+        }
+        @keyframes spin { to { transform: rotate(360deg); } }
+
+        .error-msg {
+            background: rgba(255,77,109,0.1);
+            border: 1px solid rgba(255,77,109,0.25);
+            border-radius: 10px;
+            padding: 12px 16px;
+            font-size: 13px;
+            color: var(--error);
+            margin-top: 16px;
+            display: none;
+            animation: shakeIn 0.4s ease;
+        }
+        @keyframes shakeIn {
+            0%,100% { transform: translateX(0); }
+            20%,60%  { transform: translateX(-6px); }
+            40%,80%  { transform: translateX(6px); }
+        }
+
+        .divider {
+            display: flex; align-items: center; gap: 12px;
+            margin: 28px 0;
+            color: var(--muted); font-size: 12px;
+        }
+        .divider::before, .divider::after {
+            content: ''; flex: 1;
+            height: 1px; background: var(--border);
+        }
+
+        .footer-note {
+            text-align: center; margin-top: 28px;
+            font-size: 11px; color: var(--muted);
+        }
+
+        /* Responsive */
+        @media (max-width: 768px) {
+            .page { grid-template-columns: 1fr; }
+            .left-panel { display: none; }
+            .right-panel { padding: 24px; }
+        }
+    </style>
+</head>
+<body>
+
+<!-- Background layers -->
+<div class="bg-canvas"></div>
+<div class="bg-grid"></div>
+<div class="particles" id="particles"></div>
+
+<div class="page">
+    <!-- ── Left Hero Panel ── -->
+    <div class="left-panel">
+        <div class="brand-tag">
+            <span class="brand-tag-dot"></span>
+            Sistema activo · v4.2.1
+        </div>
+
+        <h1 class="hero-title">
+            Gestión Médica<br>
+            <span>Inteligente.</span>
+        </h1>
+
+        <p class="hero-sub">
+            Plataforma centralizada para la administración de citas, 
+            pacientes y especialistas. Diseñada para la eficiencia clínica.
+        </p>
+
+        <div class="stats-row">
+            <div class="stat-item">
+                <span class="stat-num">12k+</span>
+                <span class="stat-label">Pacientes</span>
+            </div>
+            <div class="stat-item">
+                <span class="stat-num">98.4%</span>
+                <span class="stat-label">Uptime</span>
+            </div>
+            <div class="stat-item">
+                <span class="stat-num">340</span>
+                <span class="stat-label">Doctores</span>
+            </div>
+        </div>
+
+        <div class="deco-cross"></div>
+    </div>
+
+    <!-- ── Right Login Panel ── -->
+    <div class="right-panel">
+        <div class="login-card">
+            <div class="card-header-text">
+                <div class="card-title">⚕️ Bienvenido</div>
+                <div class="card-sub">Ingresa tus credenciales para continuar</div>
+            </div>
+
+            <form id="loginForm">
+                <div class="form-group">
+                    <label class="form-label">Usuario</label>
+                    <div class="input-wrap">
+                        <input type="text" id="login" class="form-input" placeholder="usuario@clinica.com" autocomplete="username" required>
+                        <span class="input-icon">👤</span>
+                    </div>
+                </div>
+
+                <div class="form-group">
+                    <label class="form-label">Contraseña</label>
+                    <div class="input-wrap">
+                        <input type="password" id="clave" class="form-input" placeholder="••••••••" autocomplete="current-password" required>
+                        <span class="input-icon">🔒</span>
+                        <button type="button" class="eye-toggle" id="eyeBtn" onclick="togglePass()">👁️</button>
+                    </div>
+                </div>
+
+                <button type="submit" class="submit-btn" id="submitBtn">
+                    <span id="btnText">Iniciar Sesión</span>
+                </button>
+            </form>
+
+            <div class="error-msg" id="errorMsg"></div>
+
+            <div class="footer-note">
+                Sistema seguro · Cifrado AES-256 · © MedCore 2025
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    // Generate floating particles
+    const container = document.getElementById('particles');
+    for (let i = 0; i < 25; i++) {
+        const p = document.createElement('div');
+        p.className = 'particle';
+        p.style.cssText = `
+            left: ${Math.random() * 100}%;
+            top: ${100 + Math.random() * 20}%;
+            --dur: ${6 + Math.random() * 10}s;
+            --delay: ${Math.random() * 10}s;
+            width: ${1 + Math.random() * 2}px;
+            height: ${1 + Math.random() * 2}px;
+            opacity: 0;
+            background: ${Math.random() > 0.6 ? '#00e5ff' : '#00e5a0'};
+        `;
+        container.appendChild(p);
+    }
+
+    function togglePass() {
+        const inp = document.getElementById('clave');
+        const btn = document.getElementById('eyeBtn');
+        if (inp.type === 'password') { inp.type = 'text'; btn.textContent = '🙈'; }
+        else { inp.type = 'password'; btn.textContent = '👁️'; }
+    }
+
+    document.getElementById('loginForm').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const btn = document.getElementById('submitBtn');
+        const btnText = document.getElementById('btnText');
+        const errEl = document.getElementById('errorMsg');
+
+        const userValue = document.getElementById('login').value.trim();
+        const passValue = document.getElementById('clave').value.trim();
+
+        // Loading state
+        btn.classList.add('loading');
+        btnText.innerHTML = '<span class="spinner"></span>Verificando...';
+        errEl.style.display = 'none';
+
+        try {
+            const response = await fetch('http://localhost:8080/api/auth/login', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ username: userValue, password: passValue })
+            });
+
+            if (response.ok) {
+                const data = await response.json();
+                localStorage.setItem('jwt_token', data.token);
+                btnText.innerHTML = '✓ Acceso concedido';
+                setTimeout(() => { window.location.href = 'dashboard.html'; }, 600);
+            } else {
+                btn.classList.remove('loading');
+                btnText.innerHTML = 'Iniciar Sesión';
+                errEl.style.display = 'block';
+                errEl.style.animation = 'none'; errEl.offsetHeight;
+                errEl.style.animation = 'shakeIn 0.4s ease';
+
+                if (response.status === 401) errEl.textContent = '⚠️ Usuario o contraseña incorrectos.';
+                else if (response.status === 400) errEl.textContent = '⚠️ Datos inválidos. Revisa el formato.';
+                else errEl.textContent = `⚠️ Error del servidor: ${response.status}`;
+            }
+        } catch (error) {
+            btn.classList.remove('loading');
+            btnText.innerHTML = 'Iniciar Sesión';
+            errEl.style.display = 'block';
+            errEl.textContent = '🔌 No se puede conectar al servidor. Verifica que Spring Boot esté activo.';
+        }
+    });
+</script>
+</body>
+</html>
